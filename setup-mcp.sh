@@ -14,4 +14,4 @@ if ! test -x "${MCP_REPO}/mcp-shared/.venv/bin/python"; then
   uv venv --python "${PYTHON_VERSION}" "${MCP_REPO}/mcp-shared/.venv"
 fi
 uv pip sync --python "${MCP_REPO}/mcp-shared/.venv/bin/python" "${MCP_REPO}/mcp-shared/requirements.lock"
-exec "${MCP_REPO}/mcp-shared/.venv/bin/python" "${MCP_REPO}/mcp-shared/setup.py" "$@"
+exec "${MCP_REPO}/mcp-shared/.venv/bin/python" "${MCP_REPO}/mcp-shared/src/install.py" "$@"

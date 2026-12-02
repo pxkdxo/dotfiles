@@ -1,86 +1,87 @@
-# Shared MCP setup
+# Shared MCP
 
-Dotfiles contains the canonical `servers.json`, Python supervisor and locked dependencies.
-Neovim's Lua client is the public `pxkdxo/mcp-client.nvim` plugin, installed by lazy.nvim
-from `nvim/lua/servers/mcp_shared.lua`. The installed commit is pinned in the local
-`nvim/lazy-lock.json` (not tracked here), so a new machine installs the current `main`;
-update an existing one with `:Lazy update mcp-client.nvim`.
+One `mcp-proxy`, supervised by launchd or systemd, runs each local MCP server once and serves
+it at `http://127.0.0.1:37373/servers/<name>/mcp`. Neovim, Codex, Cursor and Claude Code all
+connect to those endpoints, plus the hosted servers (GitHub, Context7) directly.
 
-## New machine
+`servers.json` is the inventory. Values such as `${GITHUB_PERSONAL_ACCESS_TOKEN}` are
+templates, filled from `~/.env` (then the process environment) only in memory, never written
+to disk.
 
-1. Clone dotfiles and run `./install-dotfiles.sh` (submodules as described in the main README).
-2. Install `uv`, Node.js/npm and Homebrew. `uv` installs Python 3.13 when needed.
-   Homebrew must support `brew mcp-server`. The backend package versions are in the inventory.
-3. Restore private `~/.env` with `ATLASSIAN_API_TOKEN`, `ATLASSIAN_URL`,
+## Setup
+
+1. Install `uv`, Node.js/npm and Homebrew.
+2. Restore `~/.env` (mode 600) with `ATLASSIAN_API_TOKEN`, `ATLASSIAN_URL`,
    `ATLASSIAN_USERNAME`, `AWS_REGION`, `CONTEXT7_API_KEY` and `GITHUB_PERSONAL_ACCESS_TOKEN`.
-   Set file permissions to 600. Restore AWS profiles/credentials separately if using AWS tools.
-4. Run `./setup-mcp.sh`. It installs the lockfile, preflights commands and variables,
-   merges Codex, Cursor and Claude Code connections while preserving unrelated entries, backs up changed
-   files beside their originals, retires the old hub service, and starts the new service.
-5. Restart Neovim/Codex/Cursor/Claude Code. Cursor may require enabling the new MCP connections.
-   Authenticate ACP agents independently. Browser tools also need their browser companion;
-   Puppeteer may download its browser on first use. Discovery does not validate upstream
-   account permissions or those external companions.
+   AWS tools also need your AWS profiles.
+3. Run `~/.local/etc/setup-mcp.sh`, then restart the clients.
 
-The generic installer does not activate MCP. `setup-mcp.sh` is the explicit network and
-credential-dependent setup step. Re-running it refreshes config and restarts the service.
-`./setup-mcp.sh --prepare-only` writes configuration without credential preflight or activation.
-Missing runtime/credentials disable Neovim MCP integration with a warning; normal editing loads.
+Setup creates `.venv` from `requirements.lock`, checks every backend command and credential,
+then:
 
-Generated connection files stay under `~/.config/mcp-shared/` and are ignored by git.
-The service uses `~/.local/state/mcp-shared/`. Do not commit `.venv`, state, dotenv files,
-generated connections, or config backups. `string.Template` expands `$NAME`/`${NAME}` once
-in memory; no shell eval. Python reads dotenv with interpolation disabled. Inherited process
-environment takes precedence. Empty or missing credential placeholders fail preflight.
+- writes `$XDG_STATE_HOME/mcp-shared/connections.json` (read by Neovim and the header helper)
+- updates `~/.codex/config.toml`, `~/.cursor/mcp.json` and `~/.claude.json`, replacing only
+  servers named in the inventory and backing up each changed file beside it
+- installs and starts the service
 
-Codex's native `http_headers_helper` invokes `codex_headers.py` for hosted headers, so GUI
-launches can read `~/.env` without shell-variable inheritance. The script prints headers only
-to Codex's pipe. The proxy handles local stdio servers; hosted GitHub/Context7 stay direct.
+Re-run it after editing `servers.json`. `setup-mcp.sh --prepare-only` writes the same files
+without checking credentials or starting the service. Cursor may need new servers enabled.
 
-## Service managers
+Codex and Claude Code get hosted-server headers from `src/resolve.py` at connect time, so
+GUI launches work without the variables in their environment. A project `.mcp.json` can
+still override these user-scope servers in Claude Code.
 
-macOS: `launchctl print gui/$(id -u)/com.patrickdeyoreo.mcp-shared`;
-logs in `~/Library/Logs/mcp-shared.err.log`. Setup waits through launchd's asynchronous unload.
+## Operating
 
-Linux: `systemctl --user status mcp-shared.service` and
-`journalctl --user -u mcp-shared.service`. The generated unit enables at user login, uses
-`KillMode=control-group` to clean up all descendants, and gives shutdown 45 seconds.
-`Restart=on-failure` relaunches the supervisor only if it crashes, matching launchd's
-`KeepAlive={SuccessfulExit=false}`. Budget exhaustion keeps the supervisor alive and idle so a relaunch
-cannot reset the budget.
-A failed supervisor/budget raises a desktop notification and needs manual
-`systemctl --user restart mcp-shared.service` (macOS: `launchctl kickstart -k gui/$(id -u)/com.patrickdeyoreo.mcp-shared`).
-The user bus must be available during setup. To run after logout, deliberately enable lingering
-with `loginctl enable-linger "$USER"` on the Linux machine; setup does not change that policy.
+| | macOS | Linux |
+|---|---|---|
+| Status | `launchctl print gui/$(id -u)/com.patrickdeyoreo.mcp-shared` | `systemctl --user status mcp-shared` |
+| Logs | `~/Library/Logs/mcp-shared.err.log` | `journalctl --user -u mcp-shared` |
+| Restart | `launchctl kickstart -k gui/$(id -u)/com.patrickdeyoreo.mcp-shared` | `systemctl --user restart mcp-shared` |
 
-Standard Apple Silicon, Intel, Linuxbrew, and custom dotfiles Homebrew paths are included.
-A reachable loopback port 37373 is required. The supervisor refuses a competing listener.
-Local backend failure can restart the whole backend set; interrupted calls are never replayed.
+`$XDG_STATE_HOME/mcp-shared/service.json` shows the current state (`starting`, `running`,
+`failed`, `stopped`) and process ids. The service restarts the proxy when it exits or a
+backend keeps failing health checks; interrupted calls are not replayed. After more than
+three restarts in five minutes it stops, notifies you, and stays idle until restarted by
+hand. Port 37373 must be free.
 
-## Verification
+On Linux the service runs while you are logged in; `loginctl enable-linger "$USER"` keeps it
+running after logout.
 
-```sh
-mcp-shared/.venv/bin/python -m unittest discover -s mcp-shared -p 'test_*.py'
-sh -n install-dotfiles.sh setup-mcp.sh
+## Adding a server
+
+Add an entry to `servers.json`:
+
+- local: `command`, optional `args`, `env` and `cwd`. A backend inherits only `PATH`, `HOME`,
+  `TMPDIR`, `USER`, `LANG`, `LC_ALL` and the `XDG_*` directories, unless `inherit` lists the
+  variables to pass instead.
+- hosted: `type: "http"`, a literal `url`, and `headers` whose values contain the credential
+  variables.
+- `"enabled": false` keeps an entry but removes it from every client.
+
+Names use lowercase letters, digits, `_` and `-`. Then re-run `setup-mcp.sh`.
+
+## Layout
+
+```
+servers.json           inventory
+src/install.py         setup: client configs, connections.json, service
+src/service.py         supervisor for mcp-proxy and its backends
+src/launch_backend.py  mcp-proxy's command for each backend
+src/resolve.py         resolves hosted headers for clients
+src/common.py          inventory, environment and template handling
+tests/                 unit tests and a probe backend
 ```
 
-Fresh-home tests cover both generated service types, a home containing spaces, repeat runs,
-config preservation and absence of the original user's paths. Recovery tests cover backend
-failure, timeout, bounded retry exhaustion and cleanup. Native orchestrator tools stay inside
-Neovim; its legacy `plan_detail` resource template is omitted by the compatibility bridge.
+## Development
 
-Verified on 2026-10-13: all 11 production local endpoints and a real time call passed
-after relocation; macOS setup was rerun successfully. Fourteen Python tests passed.
-The generated Linux unit passed `systemd-analyze --user verify` on systemd 259 in
-a Fedora VM, then two HTTP clients shared one synthetic backend PID and stopping
-the unit removed the proxy and all captured descendants. That VM test used its
-Python 3.14; the bootstrap installs locked dependencies with Python 3.13.
-Production credentials and every real backend were validated on macOS, not on Linux.
+```sh
+cd ~/.local/etc/mcp-shared
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests
+ruff format src tests && ruff check src tests
+uvx ty check
+```
 
-Claude Code uses user-scope HTTP servers in `~/.claude.json` (or the active
-`CLAUDE_CONFIG_DIR` during normal setup). Managed local-scope overrides in its
-`projects` map are removed so they cannot shadow shared endpoints; unrelated MCP
-servers and trust/preferences are preserved. Hosted authentication uses Claude
-Code's native `headersHelper` with the same private dotenv reader as Codex.
-Project `.mcp.json` files can override user scope; audit them when joining a new
-repository. Setup does not rewrite team-owned project configuration.
+To change dependencies, edit `pyproject.toml`, then run
+`uv pip compile pyproject.toml -o requirements.lock --no-header --no-annotate` and re-run
+setup.

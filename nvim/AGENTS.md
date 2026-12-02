@@ -19,7 +19,8 @@ nvim/
 │   │   └── utils.lua            # Shared utility helpers (get_hlgroup, get_buffer_count, parse_hex)
 │   ├── utils/
 │   │   ├── init.lua             # Utils module aggregator (exposes colors)
-│   │   └── colors.lua           # Colorscheme rotation engine (Deque + Playlist data structures)
+│   │   ├── colors.lua           # Colorscheme rotation engine (Deque + Playlist data structures)
+│   │   └── mcp.lua              # Shared MCP endpoints for mcp-client.nvim and the ACP agents
 │   └── plugins/                 # All plugin specs (auto-imported by lazy.nvim)
 │       ├── ai.lua               # AI assistants: Avante, Copilot, mcp-client.nvim, CodeCompanion
 │       ├── colorschemes.lua     # Colorscheme plugins (cyberdream, rose-pine, nightfox, etc.)
@@ -132,11 +133,10 @@ Most plugins use `cond = vim.g.vscode == nil` to disable themselves inside VSCod
 
 ### AI Stack (`lua/plugins/ai.lua`)
 - **Primary chat/agent + fast-apply**: [Avante.nvim](https://github.com/yetone/avante.nvim) — agentic mode, `provider = "claude-code"` (Claude Code via the `@agentclientprotocol/claude-agent-acp` ACP binary; `cursor-agent` ACP is configured as an alternative). The Cursor-like diff/apply experience.
-- **MCP**: `mcp-client.nvim` connects to the shared `mcp-proxy` on named loopback endpoints. `lua/servers/mcp_shared.lua` supplies Avante/CodeCompanion adapters and explicit ACP connections; the native orchestrator stays editor-local. The canonical inventory is `~/.config/mcp-shared/servers.json` (tracked in dotfiles).
-- **Inline ("Cursor Tab")**: `zbirenbaum/copilot.lua` — inline ghost-text suggestions on `InsertEnter`, auto-triggered as you type (`suggestion.auto_trigger = true`). Blink's menu and Copilot's ghost text can both be visible at once (`hide_during_completion` only gates a native-popup-menu edge case, not blink, which renders its own floating window). Insert-mode keys, defined in `completion.lua`'s blink keymap chains: `<Tab>` accepts the suggestion once blink's menu is closed (blink wins while open); `<S-Tab>` accepts a pending NES edit once blink's menu is closed (standard `select_prev` cycling while open) — not `<M-Tab>`, since most window managers intercept Alt-Tab before it reaches the terminal; `<C-Tab>` dismisses blink/the suggestion/any pending NES and inserts a literal tab, bypassing all of it. Avante's own experimental `auto_suggestions` is intentionally **off** (it can't reuse the ACP provider and `copilot`-as-provider risks account suspension — see the comment in `ai.lua`).
+- **MCP**: `mcp-client.nvim` connects to the shared `mcp-proxy` on named loopback endpoints. Its spec in `ai.lua` wires the Avante/CodeCompanion adapters and ACP connections through lazy.nvim `specs`, so all of it is skipped when the shared runtime is missing. `lua/utils/mcp.lua` reads the endpoints that `setup-mcp.sh` generates into `$XDG_STATE_HOME/mcp-shared/connections.json`; the inventory is `mcp-shared/servers.json` in this repo. The ACP agents (Claude Code, cursor-agent) also load the same servers from their own configs. mcp-client's tools reach only non-ACP providers; its prompts and resources work in any chat.
+- **Inline ("Cursor Tab")**: `zbirenbaum/copilot.lua` — inline ghost-text suggestions on `InsertEnter`, auto-triggered as you type (`suggestion.auto_trigger = true`). Blink's menu and Copilot's ghost text can both be visible at once (`hide_during_completion` only gates a native-popup-menu edge case, not blink, which renders its own floating window). Insert-mode keys, defined in `completion.lua`'s blink keymap chains: `<Tab>` accepts the suggestion once blink's menu is closed (blink wins while open); `<S-Tab>` accepts a pending NES edit once blink's menu is closed (standard `select_prev` cycling while open) — not `<M-Tab>`, since most window managers intercept Alt-Tab before it reaches the terminal; `<C-Tab>` dismisses blink/the suggestion/any pending NES and inserts a literal tab, bypassing all of it. Avante's own experimental `auto_suggestions` is **off**: it needs a separate API provider rather than the ACP agent, and Copilot as that provider risks account suspension.
 - **Next Edit Suggestions (NES)**: `copilot.lua` `nes` + the `copilotlsp-nvim/copilot-lsp` backend — Copilot predicts your *next edit location* (Cursor-Tab's signature feature). `auto_trigger = true`; in normal mode `<Tab>` jumps to/accepts the predicted edit (passthrough-safe — falls back to native `<Tab>`/`<C-i>` jumplist when no edit is pending).
-- **Secondary chat (complementary)**: `olimorris/codecompanion.nvim` — **enabled** and lazy-loaded (`cmd` + `<leader>i…` keys). Modular chat buffer / prompt library / slash-commands, with `codecompanion-history.nvim` + the mcp-client extension. Chat/cmd completion via blink (`completion_provider = "blink"`); self-registers its blink source. Avante and CodeCompanion coexist by design (Avante = diff-first edits, CodeCompanion = modular chat); they do not share keymaps.
-- **Disabled**: Windsurf (`cond = false`).
+- **Secondary chat (complementary)**: `olimorris/codecompanion.nvim` — **enabled** and lazy-loaded (`cmd` + `<leader>i…` keys). Modular chat buffer / prompt library / slash-commands, with `codecompanion-history.nvim` (saved under `$XDG_DATA_HOME/codecompanion/chat-history`) + the mcp-client extension. Chat/cmd completion via blink (`completion_provider = "blink"`); self-registers its blink source. Avante and CodeCompanion coexist by design (Avante = diff-first edits, CodeCompanion = modular chat); they do not share keymaps.
 - **Plugin manager note**: stayed on **lazy.nvim** — `rocks.nvim` was evaluated and rejected for this config (no first-class `cond` gating, function-valued opts can't live in `rocks.toml`, stale third-party Avante rockspec, treesitter friction).
 
 ### LSP (`lua/plugins/lsp.lua`)
@@ -171,7 +171,6 @@ Most plugins use `cond = vim.g.vscode == nil` to disable themselves inside VSCod
 ## Plugins That Are Currently Disabled
 
 These plugins exist in the config but are set to `cond = false`:
-- `Exafunction/windsurf.vim` — Windsurf AI coding (alternative to Copilot)
 - `rcarriga/nvim-notify` — notification UI (replaced by snacks/noice mini)
 - `Olical/conjure` + `PaterJason/cmp-conjure` — REPL integration
 

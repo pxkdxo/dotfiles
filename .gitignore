@@ -84,16 +84,13 @@
 !/launchd/agents/*.plist
 !/launchd/*.sh
 
-!/mcp-shared/*.lua
-!/mcp-shared/*.py
-!/mcp-shared/*.json
-!/mcp-shared/*.txt
-!/mcp-shared/*.lock
-!/mcp-shared/*.md
+!/mcp-shared/README.md
+!/mcp-shared/pyproject.toml
+!/mcp-shared/requirements.lock
+!/mcp-shared/servers.json
+!/mcp-shared/src/*.py
+!/mcp-shared/tests/*.py
 /mcp-shared/.venv/
-/mcp-shared/__pycache__/
-/mcp-shared/connections.json
-/mcp-shared/proxy.json
 /systemd/user/mcp-shared.service
 
 !/mpd/mpd.conf

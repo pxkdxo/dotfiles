@@ -1,10 +1,12 @@
-local specs = {
+local mcp = require("utils.mcp")
+
+return {
   {
     "yetone/avante.nvim",
     cond = vim.g.vscode == nil,
     build = "make",
     event = "VeryLazy",
-    version = false, -- Never set this value to "*"! Never!
+    version = false, -- track the default branch, not release tags
     keys = {
       {
         "<leader>a<Tab>",
@@ -24,17 +26,13 @@ local specs = {
       },
     },
     opts = {
-      -- this file can contain specific instructions for your project
       instructions_file = "avante.md",
       mode = "agentic",
       -- provider = "cursor-agent",
       provider = "claude-code",
-      -- NOTE: Avante's "Cursor Tab"-style auto_suggestions is intentionally OFF.
-      -- It is experimental and lower quality than a dedicated engine, it cannot
-      -- reuse our ACP provider (claude-code / cursor-agent) -- it needs a separate
-      -- API-key provider -- and pointing it at `copilot` risks Copilot account
-      -- suspension (yetone/avante.nvim#1048). copilot.lua owns inline ghost text.
-      auto_suggestions_provider = "copilot",
+      -- Auto-suggestions need an API provider (not ACP); Copilot as that provider risks
+      -- account suspension (yetone/avante.nvim#1048).
+      -- auto_suggestions_provider = "copilot",
       behaviour = {
         auto_suggestions = false, -- inline suggestions handled by copilot.lua
         enable_fastapply = true,
@@ -42,8 +40,8 @@ local specs = {
         auto_approve_tool_permissions = true,
       },
       ask = {
-        floating = true, -- Open the 'AvanteAsk' prompt in a floating window
-        start_insert = true, -- Start insert mode when opening the ask window
+        floating = true,
+        start_insert = true,
         border = "rounded",
         ---@type "ours" | "theirs"
         focus_on_apply = "ours", -- which diff to focus after applying
@@ -84,7 +82,7 @@ local specs = {
           "∗",
           "✻",
           "✽",
-        }, -- Spinner characters for the 'generating' state
+        },
         thinking = {
           "·   ✧",
           "·  ✧ ",
@@ -117,18 +115,12 @@ local specs = {
       "nvim-lua/plenary.nvim",
       "MunifTanjim/nui.nvim",
       { "ColinKennedy/mega.cmdparse", dependencies = { "ColinKennedy/mega.logging" } }, -- required: backs the :Avante command
-      --- The below dependencies are optional,
-      -- "nvim-mini/mini.pick", -- for file_selector provider mini.pick
-      -- "nvim-telescope/telescope.nvim", -- for file_selector provider telescope
       "saghen/blink.cmp", -- completion for avante commands/mentions (via blink-cmp-avante)
-      "ibhagwan/fzf-lua", -- for file_selector provider fzf
-      "stevearc/dressing.nvim", -- for input provider dressing
-      "folke/snacks.nvim", -- for input provider snacks
-      "nvim-tree/nvim-web-devicons", -- or echasnovski/mini.icons
-      -- "zbirenbaum/copilot.lua", -- for providers='copilot'
+      "ibhagwan/fzf-lua", -- selector provider
+      "folke/snacks.nvim", -- input provider
+      "nvim-tree/nvim-web-devicons",
       { "HakonHarnes/img-clip.nvim" },
       {
-        -- Make sure to set this up properly if you have lazy=true
         "MeanderingProgrammer/render-markdown.nvim",
         opts = {
           file_types = { "markdown", "Avante" },
@@ -142,48 +134,29 @@ local specs = {
     cond = vim.g.vscode == nil,
     event = "InsertEnter",
     cmd = "Copilot",
-    -- copilot-lsp powers Next Edit Suggestions (NES): Copilot predicts your *next
-    -- edit location* and you <Tab> through/accept them -- the Cursor-Tab feature.
+    -- copilot-lsp provides Next Edit Suggestions (NES).
     dependencies = { "copilotlsp-nvim/copilot-lsp" },
     opts = {
       panel = { enabled = false },
-      -- Next Edit Suggestions (requires copilot-lsp). auto_trigger surfaces a
-      -- predicted edit after each change; <Tab> in normal mode jumps to/accepts it
-      -- (passthrough-safe: falls back to the normal <Tab>/<C-i> when none is pending).
+      -- <Tab> in normal mode jumps to or accepts a pending edit, else acts as <Tab>/<C-i>.
       nes = {
         enabled = true,
         auto_trigger = true,
         keymap = {
           accept_and_goto = "<Tab>",
           accept = false,
-          dismiss = false, -- clears on next edit; avoid remapping <Esc>
+          dismiss = false, -- an edit clears it; keeps <Esc> unmapped
         },
       },
       suggestion = {
         enabled = true,
-        -- The real config key is `auto_trigger` (see copilot.lua's SuggestionConfig);
-        -- `auto_refresh` doesn't exist and was silently ignored, so suggestions never
-        -- showed up on their own -- only after `next`/`prev`/`accept` forced a first
-        -- request (trigger_on_accept). That's why multi-line ghost text felt broken:
-        -- by the time a slower multi-line completion came back, <Tab> had already
-        -- fallen through to blink instead of accepting it.
         auto_trigger = true,
-        -- Doesn't gate anything against blink.cmp specifically -- blink renders its own
-        -- floating window rather than the native popup-menu, so `vim.fn.pumvisible()`
-        -- (what get_current_suggestion checks) never sees it; both blink's menu and
-        -- copilot's ghost text already show at once regardless of this setting. But it
-        -- ALSO gates a second path (on_text_changed_p, on the TextChangedP autocmd):
-        -- when false, Copilot auto-requests a new suggestion on every keystroke even
-        -- while a NATIVE (non-blink) completion popup is open (e.g. omni-completion).
-        -- Leave this true to keep that narrower, safer default -- it costs nothing for
-        -- the blink+copilot coexistence this config actually wants.
+        -- Applies to the native popup menu only; blink's menu and ghost text show together.
         hide_during_completion = true,
         debounce = 150,
         trigger_on_accept = true,
         keymap = {
-          -- Reimplemented on blink's <Tab> chain in completion.lua instead -- this
-          -- is buffer-local and would otherwise always shadow that global mapping
-          -- regardless of load order.
+          -- Accepted from blink's <Tab> chain in completion.lua.
           accept = false,
           accept_line = "<M-Bslash>",
           accept_word = "<C-Right>",
@@ -194,11 +167,7 @@ local specs = {
       },
       copilot_node_command = "node",
       workspace_folders = {},
-      -- copilot-language-server tries to store its OAuth token via macOS Keychain
-      -- (through @github/keytar, service "copilot-language-server") on every
-      -- session start, prompting for keychain access each time. This setting
-      -- (an officially supported override, not a hack) skips that and falls back
-      -- to the server's own plaintext-file token storage instead.
+      -- Store the OAuth token in a file instead of the macOS Keychain, which prompts on every start.
       server_opts_overrides = {
         cmd_env = {
           GITHUB_COPILOT_AUTH_TOKEN_ENCRYPTION = "false",
@@ -207,17 +176,8 @@ local specs = {
     },
   },
   {
-    "Exafunction/windsurf.vim",
-    cond = false,
-    -- cond = vim.g.vscode == nil,
-    event = "BufEnter",
-  },
-  {
     "olimorris/codecompanion.nvim",
     cond = vim.g.vscode == nil,
-    -- Complementary to Avante: Avante for diff-first agentic edits, CodeCompanion
-    -- for the modular chat buffer / prompt library / slash-commands. Lazy-loaded on
-    -- first use so it doesn't pay startup cost when only Avante/Copilot are used.
     cmd = { "CodeCompanion", "CodeCompanionChat", "CodeCompanionActions", "CodeCompanionCmd" },
     keys = {
       { "<leader>i", "", desc = "+CodeCompanion", mode = { "n", "v" } },
@@ -230,15 +190,13 @@ local specs = {
       "nvim-lua/plenary.nvim",
       "nvim-treesitter/nvim-treesitter",
       "ravitemer/codecompanion-history.nvim",
-      "saghen/blink.cmp", -- chat-buffer completion (self-registers a blink source)
+      "saghen/blink.cmp", -- chat-buffer completion
     },
     opts = {
       adapters = {
         acp = {
-          -- Claude Code over ACP. The shipped adapter invokes a bare
-          -- `claude-agent-acp` binary, which is not on our PATH; run it via npx
-          -- instead, mirroring the Avante claude-code provider. Auth accepts
-          -- whichever credential the environment provides (OAuth token or API key).
+          -- Runs claude-agent-acp through npx and authenticates with whichever of the
+          -- OAuth token or API key is set.
           claude_code = function()
             return require("codecompanion.adapters").extend("claude_code", {
               commands = {
@@ -266,46 +224,84 @@ local specs = {
         },
       },
       interactions = {
-        -- Chat over the Claude Code ACP: reuses CLAUDE_CODE_OAUTH_TOKEN (the same
-        -- auth that powers Avante), so no ANTHROPIC_API_KEY is required. Claude Code
-        -- selects the model. To use the HTTP API instead: adapter = "anthropic",
-        -- model = "claude-sonnet-4-6" (note hyphens; needs ANTHROPIC_API_KEY).
-        -- ("claude" is NOT a valid adapter name -- it was anthropic/claude_code.)
         chat = {
           adapter = "claude_code",
           opts = {
             completion_provider = "blink", -- blink|cmp|coc|default
           },
         },
-        -- Inline only supports HTTP adapters (not ACP, so not claude_code), so it
-        -- uses the authenticated Copilot subscription for fast in-buffer edits.
+        -- Inline and cmd interactions need an HTTP adapter; ACP adapters are unsupported.
         inline = {
           adapter = "copilot",
         },
-        -- Command generation is likewise HTTP-only (no ACP), so it also uses Copilot.
         cmd = {
           adapter = "copilot",
           opts = {
             completion_provider = "blink", -- blink|cmp|coc|default
           },
         },
-        -- background = {
-        --   adapter = {
-        --     name = "ollama",
-        --     model = "qwen-7b-instruct",
-        --   },
-        -- }
       },
       extensions = {
         history = {
-          enabled = true, -- defaults to true
+          enabled = true,
           opts = {
-            dir_to_save = vim.fn.stdpath("data") .. "/codecompanion/chat_history.json",
+            dir_to_save = (vim.env.XDG_DATA_HOME or vim.env.HOME .. "/.local/share") .. "/codecompanion/chat-history",
           },
         },
       },
     },
   },
+  {
+    "pxkdxo/mcp-client.nvim",
+    -- When false, lazy.nvim also drops the Avante/CodeCompanion fragments in `specs`.
+    cond = vim.g.vscode == nil and mcp.available(),
+    cmd = { "MCPStatus", "MCPReconnect", "MCPAuth", "MCPLogout" },
+    opts = function()
+      return { servers = mcp.local_servers() }
+    end,
+    config = function(_, opts)
+      require("mcp-client").setup(opts)
+      vim.api.nvim_create_autocmd("User", {
+        pattern = { "MCPAttach", "MCPDetach", "MCPNotify" },
+        callback = function(ev)
+          if ev.match == "MCPNotify" and not (ev.data.method or ""):match("list_changed$") then
+            return
+          end
+          vim.schedule(function()
+            if package.loaded["avante.config"] then
+              require("mcp-client.adapters.avante").refresh()
+            end
+            if package.loaded["codecompanion.config"] then
+              require("mcp-client.adapters.codecompanion").exports.refresh()
+            end
+          end)
+        end,
+      })
+    end,
+    specs = {
+      {
+        "yetone/avante.nvim",
+        dependencies = { "pxkdxo/mcp-client.nvim" },
+        opts = function(_, opts)
+          opts.custom_tools = require("mcp-client.adapters.avante").custom_tools
+          for _, provider in pairs(opts.acp_providers) do
+            provider.mcp_servers = mcp.acp_servers()
+          end
+        end,
+      },
+      {
+        "olimorris/codecompanion.nvim",
+        dependencies = { "pxkdxo/mcp-client.nvim" },
+        opts = function(_, opts)
+          local claude_code = opts.adapters.acp.claude_code
+          opts.adapters.acp.claude_code = function()
+            local adapter = claude_code()
+            adapter.defaults.mcpServers = mcp.acp_servers()
+            return adapter
+          end
+          opts.extensions["mcp-client"] = { callback = "mcp-client.adapters.codecompanion" }
+        end,
+      },
+    },
+  },
 }
-
-return require("servers.mcp_shared").transform(specs)

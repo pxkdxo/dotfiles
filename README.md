@@ -23,7 +23,7 @@ prev / next / shuffle.
 
 **AI-assisted editing stack.** Avante and CodeCompanion use our `mcp-client.nvim`
 and explicit ACP endpoints. A supervised `mcp-proxy` shares one backend instance
-per local server across Neovim, Codex and Cursor. Copilot handles inline completion.
+per local server across Neovim, Codex, Cursor and Claude Code. Copilot handles inline completion.
 
 **Neovim works inside VSCode.** The full config loads inside vscode-neovim, with UI plugins
 gated off and motion/editing plugins active. No separate VSCode config.

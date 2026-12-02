@@ -21,15 +21,11 @@
       ]
     },
     "context7": {
-      "env": {
-        "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}"
-      },
-      "headers": {
-        "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}"
-      },
       "type": "http",
       "url": "https://mcp.context7.com/mcp",
-      "args": []
+      "headers": {
+        "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}"
+      }
     },
     "homebrew": {
       "args": [
@@ -115,15 +111,11 @@
       "enabled": false
     },
     "github": {
-      "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
-      },
-      "headers": {
-        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
-      },
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp/",
-      "args": []
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
     },
     "memory": {
       "args": [

@@ -2,7 +2,7 @@
 
 A Lua configuration built around lazy.nvim, organized as a set of focused,
 single-concern modules rather than one monolithic init. Keyboard-driven,
-LSP-complete, debugger-equipped, and wired into an externally-supervised MCP hub
+LSP-complete, debugger-equipped, and wired into an externally supervised MCP proxy
 for AI-assisted editing. Runs as a full editor or as the engine behind the VSCode
 Neovim extension from the same files.
 
@@ -124,9 +124,8 @@ nvim/
   init.lua                 entry point: options, leaders, keymaps, colorscheme init
   lua/config/              lazy.nvim bootstrap and the options framework
   lua/plugins/             one file per concern (lsp, completion, dap, git, ui, ai, …)
-  lua/utils/               reusable helpers (colors.lua = the playlist/deque)
+  lua/utils/               reusable helpers (colors.lua = the playlist/deque, mcp.lua = MCP endpoints)
   lua/core/                shared utilities
-  lua/servers/             native MCP server modules and shared client wiring
 ```
 
 Plugins are split into single-concern files under `lua/plugins/` (LSP, DAP, Treesitter,
@@ -139,12 +138,11 @@ set lives in those specs and the `lazy.nvim` lockfile.
 ## AI integration
 
 Avante and CodeCompanion use [`mcp-client.nvim`](https://github.com/pxkdxo/mcp-client.nvim)
-and explicit ACP HTTP endpoints from `~/.config/mcp-shared/connections.json`. The shared proxy
-runs under launchd or systemd; the editor never spawns duplicate backends.
-Avante retains its built-in file and shell tools. Native orchestrator tools remain
-inside the editor. Run `~/.local/etc/setup-mcp.sh` to provision the service; see
-[portable MCP setup](../mcp-shared/README.md). If MCP is not installed or credentials
-are unavailable, the editor loads with MCP integration disabled and a warning.
+and pass their ACP agents the HTTP endpoints in `$XDG_STATE_HOME/mcp-shared/connections.json`.
+The shared proxy runs under launchd or systemd; the editor never spawns duplicate backends.
+Avante retains its built-in file and shell tools. Run `~/.local/etc/setup-mcp.sh` to provision
+the service; see [shared MCP](../mcp-shared/README.md). Without that setup the editor loads with
+MCP integration disabled and a warning; without credentials the agents get no MCP endpoints.
 `:MCPStatus` shows each connection's state and negotiated protocol; `:MCPReconnect`
 reconnects after restarting the proxy.
 
