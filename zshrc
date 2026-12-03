@@ -234,7 +234,7 @@ plugins=(
   gh
   git
   golang
-  zsh-history-substring-search
+  history-substring-search
   iterm2
   mkcd
   nmap
@@ -260,7 +260,7 @@ plugins=(
   clipboard-keybindings
   zsh-interactive-cd
   zsh-autosuggestions
-  # zsh-patina
+  zsh-patina
   # zsh-autocomplete
   # zstyles
 )
@@ -438,14 +438,14 @@ fi
 
 # Syntax highlighting (must come after all other widget-wrapping plugins)
 #
-if (( ${+commands[zsh-patina]} )); then
-  eval "$(zsh-patina activate)"
-
-  # autonamedirs names any variable holding ${PWD}, so %~ in the title would print
-  # ~REPLY or ~_ZSH_PATINA_ENCODED_PWD: un-name both before the title is set.
-  _unname_patina_pwd() { unhash -d REPLY _ZSH_PATINA_ENCODED_PWD 2> /dev/null; return 0 }
-  precmd_functions=(_unname_patina_pwd "${(@)precmd_functions:#_unname_patina_pwd}")
-fi
+# if (( ${+commands[zsh-patina]} )); then
+#   eval "$(zsh-patina activate)"
+#
+#   # autonamedirs names any variable holding ${PWD}, so %~ in the title would print
+#   # ~REPLY or ~_ZSH_PATINA_ENCODED_PWD: un-name both before the title is set.
+#   _unname_patina_pwd() { unhash -d REPLY _ZSH_PATINA_ENCODED_PWD 2> /dev/null; return 0 }
+#   precmd_functions=(_unname_patina_pwd "${(@)precmd_functions:#_unname_patina_pwd}")
+# fi
 
 # Load ~/.env
 # NOTE: Do this here to reduce exposure to child processes
