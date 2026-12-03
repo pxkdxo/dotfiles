@@ -656,9 +656,9 @@
         "Green Component" : 0.78105825185775757
       },
       "Keyboard Map" : {
-        "0xf728-0x0" : {
-          "Action" : 11,
-          "Text" : "0x4"
+        "0xf703-0x280000" : {
+          "Action" : 10,
+          "Text" : "f"
         },
         "0xf702-0x280000" : {
           "Action" : 10,
@@ -667,10 +667,6 @@
         "0xf702-0x300000" : {
           "Action" : 11,
           "Text" : "0x1"
-        },
-        "0xf703-0x280000" : {
-          "Action" : 10,
-          "Text" : "f"
         },
         "0xf728-0x80000" : {
           "Action" : 10,
@@ -687,6 +683,10 @@
         "0x7f-0x80000" : {
           "Action" : 11,
           "Text" : "0x1b 0x7f"
+        },
+        "0xf728-0x0" : {
+          "Action" : 11,
+          "Text" : "0x4"
         }
       },
       "Bold Color (Dark)" : {
@@ -836,7 +836,13 @@
       }
     },
     {
-      "HotKey Characters Ignoring Modifiers" : "`",
+      "Ansi 6 Color" : {
+        "Red Component" : 0.34899999999999998,
+        "Color Space" : "sRGB",
+        "Alpha Component" : 1,
+        "Blue Component" : 0.45879999999999999,
+        "Green Component" : 0.4824
+      },
       "Cursor Color" : {
         "Red Component" : 0.1333,
         "Color Space" : "sRGB",
@@ -1053,6 +1059,14 @@
         "Green Component" : 0.29799999999999999
       },
       "HotKey Modifier Activation" : 2,
+      "Ansi 15 Color" : {
+        "Red Component" : 0.26269999999999999,
+        "Color Space" : "sRGB",
+        "Alpha Component" : 1,
+        "Blue Component" : 0.42349999999999999,
+        "Green Component" : 0.26269999999999999
+      },
+      "HotKey Characters Ignoring Modifiers" : "`",
       "Status Bar Layout" : {
         "components" : [
           {
@@ -1317,20 +1331,6 @@
           "algorithm" : 1,
           "font" : "AgaveNF-Regular 12"
         }
-      },
-      "Ansi 15 Color" : {
-        "Red Component" : 0.26269999999999999,
-        "Color Space" : "sRGB",
-        "Alpha Component" : 1,
-        "Blue Component" : 0.42349999999999999,
-        "Green Component" : 0.26269999999999999
-      },
-      "Ansi 6 Color" : {
-        "Red Component" : 0.34899999999999998,
-        "Color Space" : "sRGB",
-        "Alpha Component" : 1,
-        "Blue Component" : 0.45879999999999999,
-        "Green Component" : 0.4824
       },
       "Space" : -1
     }
