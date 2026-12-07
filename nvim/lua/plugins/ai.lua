@@ -284,8 +284,15 @@ return {
         dependencies = { "pxkdxo/mcp-client.nvim" },
         opts = function(_, opts)
           opts.custom_tools = require("mcp-client.adapters.avante").custom_tools
+          -- avante_acp reads an empty Lua table as a map, which fails McpServer's `headers` array.
+          local servers = mcp.acp_servers()
+          for _, server in ipairs(servers) do
+            if next(server.headers) == nil then
+              server.headers = { { name = "X-Client", value = "nvim" } }
+            end
+          end
           for _, provider in pairs(opts.acp_providers) do
-            provider.mcp_servers = mcp.acp_servers()
+            provider.mcp_servers = servers
           end
         end,
       },
